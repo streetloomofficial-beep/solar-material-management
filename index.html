@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solar Material Management</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f4f7fb;color:#172033}
+header{background:#0b5ed7;color:white;padding:18px;text-align:center}
+header h1{margin:0;font-size:23px}
+nav{display:flex;gap:7px;overflow:auto;padding:10px;background:white;box-shadow:0 2px 8px #ddd}
+nav button{border:0;padding:10px 13px;border-radius:8px;background:#e8f0ff;color:#0754b8;font-weight:bold;white-space:nowrap}
+nav button.active{background:#0b5ed7;color:white}
+.container{max-width:1200px;margin:auto;padding:15px}
+.page{display:none}.page.active{display:block}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.card,.box{background:white;padding:16px;border-radius:12px;box-shadow:0 2px 8px #ddd;margin-bottom:15px}
+.card h3{margin:0 0 8px;font-size:14px}
+.card strong{font-size:28px;color:#0b5ed7}
+
+.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+label{font-size:13px;font-weight:bold}
+input,select{width:100%;padding:11px;margin:5px 0 10px;border:1px solid #ccc;border-radius:8px;font-size:15px}
+
+.btn{border:0;padding:10px 15px;border-radius:8px;background:#0b5ed7;color:white;font-weight:bold}
+.danger{background:#dc3545}
+.green{background:#198754}
+
+.tablebox{overflow:auto}
+table{width:100%;border-collapse:collapse;background:white;min-width:650px}
+th,td{padding:9px;border:1px solid #ddd;text-align:left;font-size:13px}
+th{background:#e8f0ff}
+
+.ok{color:#198754;font-weight:bold}
+.short{color:#dc3545;font-weight:bold}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>☀️ Solar Material Management</h1>
+<p>Material • BOM • Stock • Issue • Requirement</p>
+</header>
+
+<nav>
+<button onclick="show('dashboard')">Dashboard</button>
+<button onclick="show('sites')">Sites</button>
+<button onclick="show('materials')">Materials</button>
+<button onclick="show('bom')">BOM</button>
+<button onclick="show('godown')">Godown Stock</button>
+<button onclick="show('sitestock')">Site Stock</button>
+<button onclick="show('issue')">Material Issue</button>
+<button onclick="show('requirement')">Requirement</button>
+</nav>
+
+<div class="container">
+
+<!-- DASHBOARD -->
+<section id="dashboard" class="page active">
+<h2>Dashboard</h2>
+
+<div class="cards">
+<div class="card"><h3>Total Sites</h3><strong id="ds">0</strong></div>
+<div class="card"><h3>Total Materials</h3><strong id="dm">0</strong></div>
+<div class="card"><h3>Total BOM Lines</h3><strong id="db">0</strong></div>
+<div class="card"><h3>Godown Items</h3><strong id="dg">0</strong></div>
+<div class="card"><h3>Site Stock Items</h3><strong id="dss">0</strong></div>
+<div class="card"><h3>Material Issues</h3><strong id="di">0</strong></div>
+</div>
+
+<div class="box">
+<h3>System Flow</h3>
+<p>1️⃣ Site બનાવો</p>
+<p>2️⃣ Material Master બનાવો</p>
+<p>3️⃣ Site પ્રમાણે BOM નાખો</p>
+<p>4️⃣ Godown Stock નાખો</p>
+<p>5️⃣ Completed/બીજી Siteનું leftover stock નાખો</p>
+<p>6️⃣ Material Issue કરો</p>
+<p>7️⃣ Requirement page પરથી shortage અને source જુઓ</p>
+</div>
+</section>
+
+<!-- SITES -->
+<section id="sites" class="page">
+<h2>Site Master</h2>
+
+<div class="box">
+<div class="formgrid">
+<div>
+<label>Site Name</label>
+<input id="siteName" placeholder="Example: 7 Star">
+</div>
+
+<div>
+<label>Site Status</label>
+<select id="siteStatus">
+<option>Ongoing</option>
+<option>Completed</option>
+</select>
+</div>
+
+<div>
+<label>&nbsp;</label>
+<button class="btn" onclick="addSite()">Add Site</button>
+</div>
+</div>
+</div>
+
+<div class="box tablebox">
+<table>
+<thead>
+<tr><th>#</th><th>Site</th><th>Status</th><th>Action</th></tr>
+</thead>
+<tbody id="siteTable"></tbody>
+</table>
+</div>
+</section>
+
+<!-- MATERIALS -->
+<section id="materials" class="page">
+<h2>Material Master</h2>
+
+<div class="box">
+<div class="formgrid">
+<div>
+<label>Material Name</label>
+<input id="matName" placeholder="Example: Solar Module">
+</div>
+
+<div>
+<label>UOM</label>
+<select id="matUom">
+<option value="">Select UOM</option>
+<option>Nos</option>
+<option>Mtr</option>
+<option>Kg</option>
+<option>Ltr</option>
+<option>Set</option>
+<option>Box</option>
+<option>Roll</option>
+<option>Lot</option>
+</select>
+</div>
+
+<div>
+<label>&nbsp;</label>
+<button class="btn" onclick="addMaterial()">Add Material</button>
+</div>
+</div>
+</div>
+
+<div class="box tablebox">
+<table>
+<thead>
+<tr><th>#</th><th>Material</th><th>UOM</th><th>Action</th></tr>
+</thead>
+<tbody id="matTable"></tbody>
+</table>
+</div>
+</section>
+
+<!-- BOM -->
+<section id="bom" class="page">
+<h2>BOM Entry</h2>
+
+<div class="box">
+<div class="formgrid">
+
+<div>
+<label>Site</label>
+<select id="bomSite"></select>
+</div>
+
+<div>
+<label>Material</label>
+<select id="bomMaterial"></select>
+</div>
+
+<div>
+<label>BOM Qty</label>
+<input id="bomQty" type="number" step="any">
+</div>
+
+<div>
+<label>&nbsp;</label>
+<button class="btn" onclick="addBOM()">Add BOM</button>
+</div>
+
+</div>
+
+<p>એક Site માટે ગમે તેટલા Material BOM નાખી શકો છો.</p>
+</div>
+
+<div class="box tablebox">
+<table>
+<thead>
+<tr>
+<th>#</th><th>Site</th><th>Material</th><th>UOM</th><th>BOM Qty</th><th>Action</th>
+</tr>
+</thead>
+<tbody id="bomTable"></tbody>
+</table>
+</div>
+</section>
+
+<!-- GODOWN -->
+<section id="godown" class="page">
+<h2>Godown Stock</h2>
+
+<div class="box">
+<div class="formgrid">
+
+<div>
+<label>Godown Name</label>
+<input id="godownName" value="Main Godown">
+</div>
+
+<div>
+<label>Material</label>
+<select id="godownMaterial"></select>
+</div>
+
+<div>
+<label>Qty</label>
+<input id="godownQty" type="number" step="any">
+</div>
+
+<div>
+<label>&nbsp;</label>
+<button class="btn" onclick="addGodown()">Add / Update</button>
+</div>
+
+</div>
+</div>
+
+<div class="box tablebox">
+<table>
+<thead>
+<tr>
+<th>#</th><th>Godown</th><th>Material</th><th>UOM</th><th>Available Qty</th><th>Action</th>
+</tr>
+</thead>
+<tbody id="godownTable"></tbody>
+</table>
+</div>
+</section>
+
+<!-- SITE STOCK -->
+<section id="sitestock" class="page">
+<h2>Site Stock / Leftover</h2>
+
+<div class="box">
+<div class="formgrid">
+
+<div>
+<label>Site</label>
+<select id="stockSite"></select>
+</div>
+
+<div>
+<label>Material</label>
+<select id="stockMaterial"></select>
+</div>
+
+<div>
+<label>Available Qty</label>
+<input id="stockQty" type="number" step="any">
+</div>
+
+<div>
+<label>&nbsp;</label>
+<button class="btn" onclick="addSiteStock()">Add / Update</button>
+</div>
+
+</div>
+</div>
+
+<div class="box tablebox">
+<table>
+<thead>
+<tr>
+<th>#</th><th>Site</th><th>Material</th><th>UOM</th><th>Qty</th><th>Action</th>
+</tr>
+</thead>
+<tbody id="siteStockTable"></tbody>
+</table>
+</div>
+</section>
+
+<!-- MATERIAL ISSUE -->
+<section id="issue" class="page">
+<h2>Material Issue</h2>
+
+<div class="box">
+<div class="formgrid">
+
+<div>
+<label>Date</label>
+<input id="issueDate" type="date">
+</div>
+
+<div>
+<label>Material</label>
+<select id="issueMaterial" onchange="loadSources()"></select>
+</div>
+
+<div>
+<label>Source</label>
+<select id="issueSourceType" onchange="loadSources()">
+<option>Godown</option>
+<option>Site</option>
+</select>
+</div>
+
+<div>
+<label>From</label>
+<select id="issueFrom"></select>
+</div>
+
+<div>
+<label>To Site</label>
+<select id="issueTo"></select>
+</div>
+
+<div>
+<label>Issue Qty</label>
+<input id="issueQty" type="number" step="any">
+</div>
+
+<div>
+<label>&nbsp;</label>
+<button class="btn" onclick="issueMaterial()">Issue Material</button>
+</div>
+
+</div>
+</div>
+
+<div class="box tablebox">
+<table>
+<thead>
+<tr>
+<th>Date</th><th>Material</th><th>From</th><th>To Site</th><th>Qty</th>
+</tr>
+</thead>
+<tbody id="issueTable"></tbody>
+</table>
+</div>
+</section>
+
+<!-- REQUIREMENT -->
+<section id="requirement" class="page">
+<h2>Material Requirement</h2>
+
+<div class="box">
+<label>Select Site</label>
+<select id="reqSite" onchange="calculateRequirement()"></select>
+</div>
+
+<div class="box tablebox">
+<table>
+<thead>
+<tr>
+<th>Material</th>
+<th>UOM</th>
+<th>BOM Required</th>
+<th>Godown</th>
+<th>Other Site</th>
+<th>Total Available</th>
+<th>Shortage</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody id="reqTable"></tbody>
+</table>
+</div>
+</section>
+
+</div>
+
+<script>
+
+let data=JSON.parse(localStorage.getItem("SOLAR_MATERIAL_DATA")||'{"sites":[],"materials":[],"bom":[],"godown":[],"siteStock":[],"issues":[]}');
+
+function save(){
+localStorage.setItem("SOLAR_MATERIAL_DATA",JSON.stringify(data));
+render();
+}
+
+function show(id){
+document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
+document.getElementById(id).classList.add("active");
+render();
+}
+
+function addSite(){
+
+let name=document.getElementById("siteName").value.trim();
+
+if(!name){
+alert("Site Name નાખો");
+return;
+}
+
+data.sites.push({
+name:name,
+status:document.getElementById("siteStatus").value
+});
+
+document.getElementById("siteName").value="";
+save();
+
+}
+
+function addMaterial(){
+
+let name=document.getElementById("matName").value.trim();
+let uom=document.getElementById("matUom").value;
+
+if(!name||!uom){
+alert("Material Name અને UOM નાખો");
+return;
+}
+
+data.materials.push({
+name:name,
+uom:uom
+});
+
+document.getElementById("matName").value="";
+document.getElementById("matUom").value="";
+
+save();
+
+}
+
+function addBOM(){
+
+let site=document.getElementById("bomSite").value;
+let material=document.getElementById("bomMaterial").value;
+let qty=Number(document.getElementById("bomQty").value);
+
+if(site===""||material===""||qty<=0){
+alert("Site, Material અને BOM Qty નાખો");
+return;
+}
+
+let s=data.sites[site];
+let m=data.materials[material];
+
+data.bom.push({
+site:s.name,
+material:m.name,
+uom:m.uom,
+qty:qty
+});
+
+document.getElementById("bomQty").value="";
+
+save();
+
+}
+
+function addGodown(){
+
+let name=document.getElementById("godownName").value.trim();
+let material=document.getElementById("godownMaterial").value;
+let qty=Number(document.getElementById("godownQty").value);
+
+if(material===""||qty<0){
+alert("Material અને Qty નાખો");
+return;
+}
+
+let m=data.materials[material];
+
+let old=data.godown.find(x=>
+x.godown===name && x.material===m.name
+);
+
+if(old){
+old.qty=qty;
+}else{
+data.godown.push({
+godown:name,
+material:m.name,
+uom:m.uom,
+qty:qty
+});
+}
+
+document.getElementById("godownQty").value="";
+
+save();
+
+}
+
+function addSiteStock(){
+
+let site=document.getElementById("stockSite").value;
+let material=document.getElementById("stockMaterial").value;
+let qty=Number(document.getElementById("stockQty").value);
+
+if(site===""||material===""||qty<0){
+alert("Site, Material અને Qty નાખો");
+return;
+}
+
+let s=data.sites[site];
+let m=data.materials[material];
+
+let old=data.siteStock.find(x=>
+x.site===s.name && x.material===m.name
+);
+
+if(old){
+old.qty=qty;
+}else{
+data.siteStock.push({
+site:s.name,
+material:m.name,
+uom:m.uom,
+qty:qty
+});
+}
+
+document.getElementById("stockQty").value="";
+
+save();
+
+}
+
+function loadSources(){
+
+let material=document.getElementById("issueMaterial").value;
+let type=document.getElementById("issueSourceType").value;
+let select=document.getElementById("issueFrom");
+
+select.innerHTML="<option value=''>Select Source</option>";
+
+if(material==="")return;
+
+let m=data.materials[material];
+
+if(type==="Godown"){
+
+data.godown.forEach((x,i)=>{
+if(x.material===m.name && x.qty>0){
+select.innerHTML+=
+`<option value="${i}">
+${x.godown} - ${x.qty} ${x.uom}
+</option>`;
+}
+});
+
+}else{
+
+data.siteStock.forEach((x,i)=>{
+if(x.material===m.name && x.qty>0){
+select.innerHTML+=
+`<option value="${i}">
+${x.site} - ${x.qty} ${x.uom}
+</option>`;
+}
+});
+
+}
+
+}
+
+function issueMaterial(){
+
+let date=document.getElementById("issueDate").value;
+let material=document.getElementById("issueMaterial").value;
+let type=document.getElementById("issueSourceType").value;
+let source=document.getElementById("issueFrom").value;
+let destination=document.getElementById("issueTo").value;
+let qty=Number(document.getElementById("issueQty").value);
+
+if(material===""||source===""||destination===""||qty<=0){
+alert("બધી Issue details નાખો");
+return;
+}
+
+let m=data.materials[material];
+
+let stock;
+
+if(type==="Godown"){
+stock=data.godown[source];
+}else{
+stock=data.siteStock[source];
+}
+
+if(stock.qty<qty){
+alert("Source માં પૂરતો stock નથી");
+return;
+}
+
+stock.qty-=qty;
+
+data.issues.push({
+date:date,
+material:m.name,
+uom:m.uom,
+from:type==="Godown"?stock.godown:stock.site,
+to:data.sites[destination].name,
+qty:qty
+});
+
+document.getElementById("issueQty").value="";
+
+save();
+
+alert("Material Issue successfully saved");
+
+}
+
+function calculateRequirement(){
+
+let siteIndex=document.getElementById("reqSite").value;
+
+if(siteIndex===""){
+document.getElementById("reqTable").innerHTML="";
+return;
+}
+
+let site=data.sites[siteIndex].name;
+
+let bom=data.bom.filter(x=>x.site===site);
+
+let html="";
+
+bom.forEach(b=>{
+
+let godown=data.godown
+.filter(x=>x.material===b.material)
+.reduce((sum,x)=>sum+x.qty,0);
+
+let otherSite=data.siteStock
+.filter(x=>x.material===b.material && x.site!==site)
+.reduce((sum,x)=>sum+x.qty,0);
+
+let total=godown+otherSite;
+
+let shortage=Math.max(0,b.qty-total);
+
+let source="";
+
+if(godown>=b.qty){
+source="Godown";
+}else if(total>=b.qty){
+source="Other Site";
+}else{
+source="Purchase";
+}
+
+html+=`
+<tr>
+<td>${b.material}</td>
+<td>${b.uom}</td>
+<td>${b.qty}</td>
+<td>${godown}</td>
+<td>${otherSite}</td>
+<td>${total}</td>
+<td class="${shortage>0?'short':'ok'}">${shortage}</td>
+<td>${source}</td>
+</tr>
+`;
+
+});
+
+document.getElementById("reqTable").innerHTML=
+html||
+"<tr><td colspan='8'>આ Site માટે BOM નથી.</td></tr>";
+
+}
+
+function deleteItem(type,index){
+
+if(!confirm("Delete કરવું છે?"))return;
+
+data[type].splice(index,1);
+
+save();
+
+}
+
+function render(){
+
+document.getElementById("ds").innerText=data.sites.length;
+document.getElementById("dm").innerText=data.materials.length;
+document.getElementById("db").innerText=data.bom.length;
+document.getElementById("dg").innerText=data.godown.length;
+document.getElementById("dss").innerText=data.siteStock.length;
+document.getElementById("di").innerText=data.issues.length;
+
+
+/* SITE */
+
+let siteHTML="";
+
+data.sites.forEach((s,i)=>{
+
+siteHTML+=`
+<tr>
+<td>${i+1}</td>
+<td>${s.name}</td>
+<td>${s.status}</td>
+<td>
+<button class="btn danger"
+onclick="deleteItem('sites',${i})">
+Delete
+</button>
+</td>
+</tr>
+`;
+
+});
+
+document.getElementById("siteTable").innerHTML=siteHTML;
+
+
+/* MATERIAL */
+
+let matHTML="";
+
+data.materials.forEach((m,i)=>{
+
+matHTML+=`
+<tr>
+<td>${i+1}</td>
+<td>${m.name}</td>
+<td>${m.uom}</td>
+<td>
+<button class="btn danger"
+onclick="deleteItem('materials',${i})">
+Delete
+</button>
+</td>
+</tr>
+`;
+
+});
+
+document.getElementById("matTable").innerHTML=matHTML;
+
+
+/* OPTIONS */
+
+let sites="<option value=''>Select Site</option>";
+
+data.sites.forEach((s,i)=>{
+sites+=`<option value="${i}">${s.name}</option>`;
+});
+
+document.getElementById("bomSite").innerHTML=sites;
+document.getElementById("stockSite").innerHTML=sites;
+document.getElementById("issueTo").innerHTML=sites;
+document.getElementById("reqSite").innerHTML=sites;
+
+
+/* MATERIAL OPTIONS */
+
+let materials="<option value=''>Select Material</option>";
+
+data.materials.forEach((m,i)=>{
+materials+=
+`<option value="${i}">
+${m.name} (${m.uom})
+</option>`;
+});
+
+document.getElementById("bomMaterial").innerHTML=materials;
+document.getElementById("godownMaterial").innerHTML=materials;
+document.getElementById("stockMaterial").innerHTML=materials;
+document.getElementById("issueMaterial").innerHTML=materials;
+
+
+/* BOM */
+
+let bomHTML="";
+
+data.bom.forEach((b,i)=>{
+
+bomHTML+=`
+<tr>
+<td>${i+1}</td>
+<td>${b.site}</td>
+<td>${b.material}</td>
+<td>${b.uom}</td>
+<td>${b.qty}</td>
+<td>
+<button class="btn danger"
+onclick="deleteItem('bom',${i})">
+Delete
+</button>
+</td>
+</tr>
+`;
+
+});
+
+document.getElementById("bomTable").innerHTML=bomHTML;
+
+
+/* GODOWN */
+
+let gHTML="";
+
+data.godown.forEach((g,i)=>{
+
+gHTML+=`
+<tr>
+<td>${i+1}</td>
+<td>${g.godown}</td>
+<td>${g.material}</td>
+<td>${g.uom}</td>
+<td>${g.qty}</td>
+<td>
+<button class="btn danger"
+onclick="deleteItem('godown',${i})">
+Delete
+</button>
+</td>
+</tr>
+`;
+
+});
+
+document.getElementById("godownTable").innerHTML=gHTML;
+
+
+/* SITE STOCK */
+
+let ssHTML="";
+
+data.siteStock.forEach((s,i)=>{
+
+ssHTML+=`
+<tr>
+<td>${i+1}</td>
+<td>${s.site}</td>
+<td>${s.material}</td>
+<td>${s.uom}</td>
+<td>${s.qty}</td>
+<td>
+<button class="btn danger"
+onclick="deleteItem('siteStock',${i})">
+Delete
+</button>
+</td>
+</tr>
+`;
+
+});
+
+document.getElementById("siteStockTable").innerHTML=ssHTML;
+
+
+/* ISSUE */
+
+let issueHTML="";
+
+data.issues.forEach(i=>{
+
+issueHTML+=`
+<tr>
+<td>${i.date}</td>
+<td>${i.material}</td>
+<td>${i.from}</td>
+<td>${i.to}</td>
+<td>${i.qty} ${i.uom}</td>
+</tr>
+`;
+
+});
+
+document.getElementById("issueTable").innerHTML=issueHTML;
+
+}
+
+document.getElementById("issueDate").value=
+new Date().toISOString().split("T")[0];
+
+render();
+
+</script>
+
+</body>
+</html>
